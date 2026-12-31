@@ -95,15 +95,29 @@ cp -r "$SRC/$APP" "$SRC/data" "$PREFIX/app/"
 find "$PREFIX/app" -name '__pycache__' -prune -exec rm -rf {} +
 
 mkdir -p "$BIN" "$APPS" "$ICONS"
-cat > "$BIN/$APP" <<EOF
-#!/bin/sh
-export PYTHONPATH="$PREFIX/app\${PYTHONPATH:+:\$PYTHONPATH}"
-exec "$PREFIX/venv/bin/python" -m $APP "\$@"
-EOF
+{
+  echo '#!/usr/bin/env bash'
+  printf 'prefix=%q\n' "$PREFIX"
+  echo 'export PYTHONPATH="$prefix/app${PYTHONPATH:+:$PYTHONPATH}"'
+  echo 'exec "$prefix/venv/bin/python" -m picora "$@"'
+} > "$BIN/$APP"
 chmod +x "$BIN/$APP"
 
-sed "s|^Exec=.*|Exec=$BIN/$APP %f|; s|^TryExec=.*|TryExec=$BIN/$APP|" \
-  "$SRC/data/$APP.desktop" > "$APPS/$APP.desktop"
+"$PY" - "$BIN/$APP" "$SRC/data/$APP.desktop" > "$APPS/$APP.desktop" <<'EOF'
+from pathlib import Path
+import sys
+
+launcher = sys.argv[1]
+# Exec has two layers of escaping (desktop strings and quoted arguments).
+quoted = "".join("\\" + c if c in '\\"$`' else c for c in launcher)
+quoted = quoted.replace("\\", "\\\\").replace("%", "%%")
+for line in Path(sys.argv[2]).read_text(encoding="utf-8").splitlines():
+    if line.startswith("Exec="):
+        line = f'Exec="{quoted}" %f'
+    elif line.startswith("TryExec="):
+        line = "TryExec=" + launcher.replace("\\", "\\\\")
+    print(line)
+EOF
 cp "$SRC/data/$APP.svg" "$ICONS/$APP.svg"
 refresh_desktop_db
 

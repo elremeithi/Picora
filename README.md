@@ -13,7 +13,7 @@ py7zr / rarfile (archives).
 
 ### Linux Mint, Ubuntu, Debian (one click)
 
-Double-click **`picora_0.1.0_amd64.deb`** in the file manager, click **Install**, and enter your
+Double-click **`picora_0.1.1_amd64.deb`** in the file manager, click **Install**, and enter your
 password. The Python parts are bundled in the package, so it needs no internet connection and no
 terminal. Picora then appears in the menu under *Graphics* and in *Open With* for images and comic
 archives. To make it your default viewer, right-click a photo, choose *Properties* → *Open With* →
@@ -28,7 +28,7 @@ For RAR/CBR files the package recommends `unrar`. If your system didn't pull it 
 ### Any distro (script)
 
 ```bash
-tar xzf picora-0.1.0-linux.tar.gz && cd picora-0.1.0
+tar xzf picora-0.1.1-linux.tar.gz && cd picora-0.1.1
 ./install.sh                 # apt / dnf / pacman / zypper deps + venv + menu entry
 ./install.sh --set-default   # same, and make Picora the default for images and comics
 ./install.sh --uninstall
@@ -58,9 +58,17 @@ ZIP/CBZ and 7Z work without either. Settings are stored in `%APPDATA%\picora\set
 To run it without installing:
 
 ```bash
-pip install -r requirements.txt
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 ./run.sh photo.jpg
+./run.sh --new-window second.jpg
+./run.sh --check photo.jpg comic.cbz
 ```
+
+On Linux, `--new-window` opens an independent viewer. Later file-manager opens still go to the
+original window. Picora keeps its local socket in the current user's runtime directory.
+If your desktop cannot select the file with D-Bus, **Show in File Manager** opens its parent folder.
 
 ## Features
 

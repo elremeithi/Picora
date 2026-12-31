@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import sys
 
-from PySide6.QtCore import QByteArray, QPoint, Qt, QTimer, QUrl
+from PySide6.QtCore import QByteArray, QPoint, QProcess, Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QGuiApplication, QImageWriter, QKeySequence
 from PySide6.QtWidgets import (QDockWidget, QFileDialog, QInputDialog, QLabel, QMainWindow, QMenu,
                                QMessageBox, QToolButton)
@@ -764,12 +764,32 @@ class MainWindow(QMainWindow):
             return
         target = self.src.file_path(entry) or self.src.path
         if sys.platform.startswith("linux") and shutil.which("dbus-send"):
-            uri = QUrl.fromLocalFile(target).toString()
-            r = subprocess.run(["dbus-send", "--session", "--print-reply", "--dest=org.freedesktop.FileManager1",
-                                "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems",
-                                f"array:string:{uri}", "string:"], capture_output=True, timeout=5)
-            if r.returncode == 0:
-                return
+            # dbus-send separates array elements with commas, even inside a URI.
+            uri = bytes(QUrl.fromLocalFile(target).toEncoded()).decode("ascii").replace(",", "%2C")
+            process = QProcess(self)
+            timer = QTimer(process)
+            timer.setSingleShot(True)
+            timer.timeout.connect(process.kill)
+
+            def finished(code, status):
+                timer.stop()
+                process.deleteLater()
+                if code or status != QProcess.NormalExit:
+                    QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(target)))
+
+            def failed(error):
+                if error == QProcess.FailedToStart:
+                    finished(1, QProcess.CrashExit)
+
+            process.finished.connect(finished)
+            process.errorOccurred.connect(failed)
+            timer.start(5000)
+            process.start("dbus-send", [
+                "--session", "--print-reply", "--dest=org.freedesktop.FileManager1",
+                "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems",
+                f"array:string:{uri}", "string:",
+            ])
+            return
         elif sys.platform == "win32":
             subprocess.Popen(["explorer", "/select,", os.path.normpath(target)])
             return

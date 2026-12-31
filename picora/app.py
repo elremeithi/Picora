@@ -9,6 +9,14 @@ from . import APP_ID, APP_NAME, __version__
 
 
 def _server_name():
+    if sys.platform.startswith("linux"):
+        from pathlib import Path
+        from PySide6.QtCore import QStandardPaths
+        runtime = QStandardPaths.writableLocation(QStandardPaths.RuntimeLocation)
+        if not runtime:
+            return None
+        return str(Path(runtime) / f"{APP_ID}.socket")
+
     try:
         user = getpass.getuser()
     except Exception:
@@ -18,8 +26,11 @@ def _server_name():
 
 def _send_to_running(targets) -> bool:
     from PySide6.QtNetwork import QLocalSocket
+    name = _server_name()
+    if not name:
+        return False
     sock = QLocalSocket()
-    sock.connectToServer(_server_name())
+    sock.connectToServer(name)
     if not sock.waitForConnected(300):
         return False
     sock.write(json.dumps(targets).encode("utf-8"))
@@ -31,12 +42,19 @@ def _send_to_running(targets) -> bool:
 
 def _start_server(window):
     from PySide6.QtNetwork import QLocalServer
-    server = QLocalServer(window)
     name = _server_name()
-    if not server.listen(name):
-        QLocalServer.removeServer(name)  # stale socket from a crashed instance
-        if not server.listen(name):
+    if not name:
+        return None
+    server = QLocalServer(window)
+    if sys.platform.startswith("linux"):
+        from PySide6.QtCore import QLockFile
+        # Only the lock owner may clean up a socket left by a crashed viewer.
+        server.lock = QLockFile(name + ".lock")
+        if not server.lock.tryLock(0):
             return None
+        QLocalServer.removeServer(name)
+    if not server.listen(name):
+        return None
 
     def on_conn():
         sock = server.nextPendingConnection()
@@ -149,7 +167,7 @@ def main(argv=None):
 
     from .mainwindow import MainWindow
     win = MainWindow(settings)
-    if settings["single_instance"]:
+    if settings["single_instance"] and not args.new_window:
         win._ipc_server = _start_server(win)
     win.show()
     if targets:
