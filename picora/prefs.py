@@ -196,11 +196,19 @@ class PreferencesDialog(QDialog):
             self, "Picora", "Picora is now listed for images and comic books (.cbz/.cbr/.cb7).\n\n"
             "Windows lets only you choose the default app: in the Settings page that opens next, "
             "click the file types you want and pick Picora.")
-        winassoc.open_default_apps()
+        try:
+            winassoc.open_default_apps()
+        except OSError:
+            QMessageBox.information(self, "Picora", "Registration succeeded. Open Settings → Apps → "
+                                    "Default apps and search for Picora to choose file types.")
 
     def _win_unregister(self):
         from . import winassoc
-        winassoc.unregister()
+        try:
+            winassoc.unregister()
+        except OSError as e:
+            QMessageBox.warning(self, "Picora", f"Could not finish removing file associations:\n{e}")
+            return
         QMessageBox.information(self, "Picora", "Picora was removed from “Open with”.")
 
     def _view(self):

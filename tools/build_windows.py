@@ -9,6 +9,7 @@ It is a folder build, not a single-file exe: a one-file Python exe unpacks itsel
 folder on every launch, which would add seconds before each image appears.
 """
 
+import hashlib
 import io
 import re
 import shutil
@@ -107,6 +108,8 @@ def main():
         for f in sorted(out.rglob("*")):
             if f.is_file():
                 zf.write(f, f"{APP}/{f.relative_to(out).as_posix()}")
+    digest = hashlib.sha256(z.read_bytes()).hexdigest()
+    z.with_suffix(".zip.sha256").write_text(f"{digest}  {z.name}\n", encoding="ascii", newline="\n")
     size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file())
     print(f"{out}\\{APP}.exe  ({size / 1e6:.0f} MB folder)")
     print(f"{z}  ({z.stat().st_size / 1e6:.0f} MB)")

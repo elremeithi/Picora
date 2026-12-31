@@ -39,7 +39,7 @@ and the menu entry and icon in `~/.local/share`.
 
 ### Windows 10 / 11 (64-bit)
 
-Unzip **`Picora-0.1.0-windows-x64.zip`** anywhere, for example `C:\Apps\Picora`, and run
+Unzip **`Picora-0.1.2-windows-x64.zip`** anywhere, for example `C:\Apps\Picora`, and run
 **`Picora.exe`** (or use `publish\Picora\Picora.exe` from this folder). It needs no installation and
 no Python. Keep the `_internal` folder next to the exe. This is a folder rather than one big exe so
 that it starts quickly.
@@ -49,6 +49,10 @@ Picora to “Open with” and Default apps**. Picora registers itself for your u
 rights needed, and opens Settings › Default apps, where you pick Picora for the file types you want.
 Windows only lets you, not the app, choose the default. The **Remove** button undoes the
 registration. If you move the folder later, click the button again.
+
+Use **Ctrl+E** to select the current file in Explorer. You can also start a separate viewer with
+`Picora.exe --new-window "C:\Photos\Summer trip.jpg"`. Local paths and network shares such as
+`file://server/photos/Summer%20trip.jpg` are supported.
 
 RAR/CBR comics are read through WinRAR or 7-Zip, so have one of them installed (7-Zip is free).
 ZIP/CBZ and 7Z work without either. Settings are stored in `%APPDATA%\picora\settings.json`.

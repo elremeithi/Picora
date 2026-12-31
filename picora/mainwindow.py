@@ -791,8 +791,12 @@ class MainWindow(QMainWindow):
             ])
             return
         elif sys.platform == "win32":
-            subprocess.Popen(["explorer", "/select,", os.path.normpath(target)])
-            return
+            explorer = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "explorer.exe")
+            try:
+                subprocess.Popen(f'"{explorer}" /select,"{os.path.normpath(target)}"', executable=explorer)
+                return
+            except OSError:
+                pass  # Fall back to the default folder handler below.
         QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(target)))
 
     def save_as(self):

@@ -39,9 +39,13 @@ def natural_key(s: str):
 def normalize_target(s: str) -> str:
     if s.lower().startswith("file://"):
         from urllib.parse import unquote, urlparse
-        s = unquote(urlparse(s).path)
-        if os.name == "nt" and re.match(r"^/[A-Za-z]:", s):
-            s = s[1:]
+        url = urlparse(s)
+        s = unquote(url.path)
+        if os.name == "nt":
+            if url.netloc and url.netloc.lower() != "localhost":
+                s = f"//{url.netloc}{s}"
+            elif re.match(r"^/[A-Za-z]:", s):
+                s = s[1:]
     return str(Path(s).expanduser().resolve())
 
 
