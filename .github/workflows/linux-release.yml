@@ -59,6 +59,34 @@ jobs:
         run: |
           cd dist
           sha256sum -c *.sha256
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Picora $VERSION for Linux" --generate-notes \
-            "picora-$VERSION-linux.tar.gz" "picora_${VERSION}_amd64.deb" *.sha256
+          tag="v$VERSION"
+          repo="repos/$GITHUB_REPOSITORY"
+          # A failed final GitHub API request can leave a complete draft behind.
+          release=$(gh api "$repo/releases" --jq ".[] | select(.tag_name == \"$tag\") | .id")
+          if [[ -z "$release" ]]; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "Picora $VERSION for Linux" --generate-notes \
+              "picora-$VERSION-linux.tar.gz" "picora_${VERSION}_amd64.deb" *.sha256
+            exit 0
+          fi
+          [[ "$release" =~ ^[0-9]+$ ]]
+          info=$(gh api "$repo/releases/$release")
+          if [[ $(jq -r .draft <<< "$info") == false ]]; then
+            echo "$tag is already published"
+            exit 0
+          fi
+          jq -e --arg title "Picora $VERSION for Linux" '
+            .name == $title and (.assets | length == 4) and
+            all(.assets[]; .state == "uploaded")
+          ' <<< "$info"
+          target=$(jq -r .target_commitish <<< "$info")
+          [[ "$target" =~ ^[0-9a-f]{40}$ ]]
+          gh api "$repo/compare/$target...$GITHUB_SHA" --jq '.files[].filename' > changed
+          if grep -vxF '.github/workflows/linux-release.yml' changed; then exit 1; fi
+          for file in "picora-$VERSION-linux.tar.gz" "picora_${VERSION}_amd64.deb"; do
+            digest=$(jq -er --arg f "$file" '.assets[] | select(.name == $f) | .digest' <<< "$info")
+            id=$(jq -er --arg f "$file.sha256" '.assets[] | select(.name == $f) | .id' <<< "$info")
+            checksum=$(gh api -H "Accept: application/octet-stream" "$repo/releases/assets/$id")
+            [[ "$digest" == "sha256:${checksum%% *}" && "$checksum" == *"  $file" ]]
+          done
+          gh api --method PATCH "$repo/releases/$release" -F draft=false --jq .html_url
